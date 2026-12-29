@@ -1,5 +1,4 @@
 
-
 const chat = document.getElementById("chat");
 const message = document.getElementById("message");
 const send = document.getElementById("send");
@@ -8,9 +7,7 @@ const voice = document.getElementById("voice");
 let voiceOn = true;
 
 function speak(text) {
-  if (!voiceOn || !("speechSynthesis" in window)) {
-    return;
-  }
+  if (!voiceOn || !("speechSynthesis" in window)) return;
 
   speechSynthesis.cancel();
 
@@ -41,30 +38,65 @@ function addMessage(text, type) {
   chat.appendChild(div);
 }
 
-function reply(text) {
-  let answer = "नमस्ते Ankit! मैं चाहत हूँ। बताइए, आपकी क्या मदद करूँ?";
+async function reply(text) {
+  const loading = document.createElement("div");
+  loading.className = "message";
+  loading.textContent = "चाहत जवाब सोच रही है... 💙";
+  chat.appendChild(loading);
 
-  if (text.includes("नाम")) {
-    answer = "मेरा नाम चाहत AI है और आपका नाम Ankit है।";
-  } else if (text.includes("कैसी")) {
-    answer = "मैं बिल्कुल ठीक हूँ Ankit। आप कैसे हैं?";
-  } else if (text.includes("हेलो") || text.includes("नमस्ते")) {
-    answer = "हेलो Ankit! मैं आपकी चाहत हूँ।";
+  try {
+    const response = await fetch("/api/chat", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({
+        message: text
+      })
+    });
+
+    const data = await response.json();
+
+    loading.remove();
+
+    if (!response.ok) {
+      throw new Error(data.error || "API Error");
+    }
+
+    const answer = data.reply || "मुझे जवाब नहीं मिला।";
+
+    addMessage(answer, "bot");
+    speak(answer);
+
+  } catch (error) {
+    loading.remove();
+
+    const errorMessage =
+      "माफ कीजिए Ankit, अभी सर्वर से कनेक्शन नहीं हो पाया। कृपया दोबारा कोशिश करें।";
+
+    addMessage(errorMessage, "bot");
+    console.error("Chahat AI Error:", error);
   }
-
-  addMessage(answer, "bot");
-  speak(answer);
 }
 
-send.onclick = () => {
+send.onclick = async () => {
   const text = message.value.trim();
   if (!text) return;
 
   addMessage(text, "user");
   message.value = "";
-  reply(text);
+
+  send.disabled = true;
+
+  try {
+    await reply(text);
+  } finally {
+    send.disabled = false;
+    message.focus();
+  }
 };
 
 message.addEventListener("keydown", (e) => {
   if (e.key === "Enter") send.click();
 });
+
