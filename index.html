@@ -1,78 +1,37 @@
-
 <!DOCTYPE html>
 <html lang="hi">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>CHAHAT AI</title>
-<style>
-*{box-sizing:border-box}
-body{
- margin:0;
- background:#050b18;
- color:white;
- font-family:Arial,sans-serif;
- text-align:center;
-}
-header{
- padding:22px;
- color:#36aaff;
- font-size:28px;
- font-weight:bold;
-}
-.orb{
- width:145px;
- height:145px;
- margin:45px auto 20px;
- border-radius:50%;
- background:radial-gradient(circle,#64d9ff,#0874e8,#06152f);
- box-shadow:0 0 45px #168fff;
-}
-p{color:#b7dfff}
-button{
- background:#087be9;
- color:white;
- border:0;
- border-radius:25px;
- padding:14px 25px;
- margin:10px;
- font-size:16px;
-}
-input{
- width:85%;
- padding:15px;
- border-radius:20px;
- border:1px solid #168fff;
- background:#101c30;
- color:white;
-}
-#reply{padding:20px;color:#62caff}
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chahat AI</title>
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header>💙 CHAHAT AI</header>
-<div class="orb"></div>
-<p>नमस्ते अंकित! मैं चाहत हूँ।</p>
-<p>आपकी अपनी AI Assistant</p>
-<input id="msg" placeholder="मुझसे कुछ पूछिए...">
-<br>
-<button onclick="send()">भेजें</button>
-<button onclick="speak()">🔊 बोलें</button>
-<div id="reply">मैं आपकी बात सुनने के लिए तैयार हूँ।</div>
 
-<script>
-function send(){
- let m=document.getElementById("msg").value;
- if(!m.trim())return;
- document.getElementById("reply").innerText=
- "आपने कहा: "+m;
-}
-function speak(){
- let t=document.getElementById("reply").innerText;
- let s=new SpeechSynthesisUtterance(t);
- s.lang="hi-IN";
- speechSynthesis.speak(s);
-}
-</script>
+  <header>
+    <h2>💙 Chahat AI</h2>
+    <span>● Online</span>
+  </header>
+
+  <main>
+    <div class="orb">AI</div>
+
+    <h3>नमस्ते Ankit!</h3>
+    <p>मैं चाहत हूँ, आपकी AI Assistant.</p>
+
+    <div id="chat">
+      <div class="message bot">
+        नमस्ते! मैं आपकी क्या मदद कर सकती हूँ? 💙
+      </div>
+    </div>
+
+    <div class="controls">
+      <button id="voice" type="button">🔊</button>
+      <input id="message" type="text" placeholder="कुछ पूछिए...">
+      <button id="send" type="button">भेजें</button>
+    </div>
+  </main>
+
+  <script src="script.js"></script>
 </body>
 </html>
