@@ -3,10 +3,50 @@ const chat = document.getElementById("chat");
 const message = document.getElementById("message");
 const send = document.getElementById("send");
 const voice = document.getElementById("voice");
+const micButton = document.getElementById("mic");
 
 let voiceOn = true;
+let conversation = [];
 
-// Text clean करने का function
+const MEMORY_KEY = "chahat_chat_memory";
+
+// पुरानी बातचीत लोड करना
+function loadMemory() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(MEMORY_KEY) || "[]");
+
+    if (Array.isArray(saved)) {
+      conversation = saved;
+    }
+
+    if (conversation.length > 0) {
+      chat.innerHTML = "";
+
+      conversation.forEach(item => {
+        addMessage(
+          item.content,
+          item.role === "user" ? "user" : "bot"
+        );
+      });
+    }
+  } catch (error) {
+    console.error("Memory Load Error:", error);
+  }
+}
+
+// बातचीत सेव करना
+function saveMemory() {
+  try {
+    localStorage.setItem(
+      MEMORY_KEY,
+      JSON.stringify(conversation.slice(-50))
+    );
+  } catch (error) {
+    console.error("Memory Save Error:", error);
+  }
+}
+
+// Text clean करना
 function cleanText(text) {
   return String(text || "")
     .replace(/\*{1,}/g, "")
@@ -25,9 +65,7 @@ function speak(text) {
 
   speechSynthesis.cancel();
 
-  const clean = cleanText(text);
-  const speech = new SpeechSynthesisUtterance(clean);
-
+  const speech = new SpeechSynthesisUtterance(cleanText(text));
   speech.lang = "hi-IN";
   speech.rate = 0.9;
   speech.pitch = 1;
@@ -40,7 +78,9 @@ voice.onclick = () => {
   voiceOn = !voiceOn;
 
   if (!voiceOn) {
-    speechSynthesis.cancel();
+    if ("speechSynthesis" in window) {
+      speechSynthesis.cancel();
+    }
     voice.textContent = "🔇";
   } else {
     voice.textContent = "🎙️";
@@ -53,6 +93,7 @@ function addMessage(text, type) {
   const div = document.createElement("div");
   div.className = "message " + type;
   div.textContent = cleanText(text);
+
   chat.appendChild(div);
   chat.scrollTop = chat.scrollHeight;
 }
@@ -65,13 +106,16 @@ async function reply(text) {
   chat.appendChild(loading);
 
   try {
+    const history = conversation.slice(0, -1);
+
     const response = await fetch("/api/chat", {
       method: "POST",
       headers: {
         "Content-Type": "application/json"
       },
       body: JSON.stringify({
-        message: text
+        message: text,
+        history: history.slice(-20)
       })
     });
 
@@ -84,6 +128,13 @@ async function reply(text) {
     }
 
     const answer = cleanText(data.reply || "मुझे जवाब नहीं मिला।");
+
+    conversation.push({
+      role: "assistant",
+      content: answer
+    });
+
+    saveMemory();
 
     addMessage(answer, "bot");
     speak(answer);
@@ -99,14 +150,21 @@ async function reply(text) {
   }
 }
 
-// Send button
+// Send message
 send.onclick = async () => {
   const text = message.value.trim();
-  if (!text) return;
+  if (!text || send.disabled) return;
 
   addMessage(text, "user");
-  message.value = "";
 
+  conversation.push({
+    role: "user",
+    content: text
+  });
+
+  saveMemory();
+
+  message.value = "";
   send.disabled = true;
 
   try {
@@ -123,9 +181,8 @@ message.addEventListener("keydown", (e) => {
     send.click();
   }
 });
-const micButton = document.getElementById("mic");
-const messageInput = document.getElementById("message");
 
+// Microphone
 const SpeechRecognition =
   window.SpeechRecognition || window.webkitSpeechRecognition;
 
@@ -137,14 +194,18 @@ if (SpeechRecognition && micButton) {
   recognition.interimResults = false;
 
   micButton.addEventListener("click", () => {
-    recognition.start();
-    micButton.textContent = "🔴";
+    try {
+      recognition.start();
+      micButton.textContent = "🔴";
+    } catch (error) {
+      console.error("Mic Error:", error);
+    }
   });
 
   recognition.onresult = (event) => {
     const text = event.results[0][0].transcript;
-    messageInput.value = text;
-    document.getElementById("send").click();
+    message.value = text;
+    send.click();
   };
 
   recognition.onend = () => {
@@ -153,10 +214,14 @@ if (SpeechRecognition && micButton) {
 
   recognition.onerror = (event) => {
     micButton.textContent = "🎙️";
-    alert("माइक में समस्या: " + event.error);
+    console.error("Mic Error:", event.error);
   };
+
 } else if (micButton) {
   micButton.addEventListener("click", () => {
     alert("इस ब्राउज़र में Voice Recognition उपलब्ध नहीं है। Chrome में खोलकर देखें।");
   });
 }
+
+// पुरानी Memory लोड करें
+loadMemory();
