@@ -123,4 +123,40 @@ message.addEventListener("keydown", (e) => {
     send.click();
   }
 });
+const micButton = document.getElementById("mic");
+const messageInput = document.getElementById("message");
 
+const SpeechRecognition =
+  window.SpeechRecognition || window.webkitSpeechRecognition;
+
+if (SpeechRecognition && micButton) {
+  const recognition = new SpeechRecognition();
+
+  recognition.lang = "hi-IN";
+  recognition.continuous = false;
+  recognition.interimResults = false;
+
+  micButton.addEventListener("click", () => {
+    recognition.start();
+    micButton.textContent = "🔴";
+  });
+
+  recognition.onresult = (event) => {
+    const text = event.results[0][0].transcript;
+    messageInput.value = text;
+    document.getElementById("send").click();
+  };
+
+  recognition.onend = () => {
+    micButton.textContent = "🎙️";
+  };
+
+  recognition.onerror = (event) => {
+    micButton.textContent = "🎙️";
+    alert("माइक में समस्या: " + event.error);
+  };
+} else if (micButton) {
+  micButton.addEventListener("click", () => {
+    alert("इस ब्राउज़र में Voice Recognition उपलब्ध नहीं है। Chrome में खोलकर देखें।");
+  });
+}
