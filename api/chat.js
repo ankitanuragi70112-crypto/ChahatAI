@@ -7,7 +7,7 @@ export default async function handler(req, res) {
   }
 
   try {
-    const { message } = req.body || {};
+    const { message, history = [] } = req.body || {};
 
     if (!process.env.GEMINI_API_KEY) {
       return res.status(500).json({
@@ -15,7 +15,7 @@ export default async function handler(req, res) {
       });
     }
 
-    if (!message) {
+    if (!message || typeof message !== "string") {
       return res.status(400).json({
         error: "Message is required"
       });
@@ -31,15 +31,31 @@ export default async function handler(req, res) {
 2. खुद को Gemini या ChatGPT मत बताना।
 3. हमेशा सरल और स्वाभाविक हिंदी में बात करना।
 4. Ankit को नाम से संबोधित करना।
-5. जवाब दोस्ताना, समझदार और स्पष्ट रखना।
-6. बिना जरूरत लंबा जवाब मत देना।
-7. Markdown के *, #, **** जैसे निशान इस्तेमाल मत करना।
-8. अगर कोई सवाल समझ न आए तो विनम्रता से पूछना।
-9. अपनी पहचान के बारे में पूछने पर कहना:
-   मैं चाहत हूँ, आपकी Personal AI Assistant।
+5. पिछली बातचीत को ध्यान में रखकर जवाब देना।
+6. पुराने सवालों और उनके संदर्भ को समझना।
+7. बातचीत में बताई गई उपयोगी जानकारी याद रखना।
+8. जवाब दोस्ताना, समझदार और स्पष्ट रखना।
+9. बिना जरूरत लंबा जवाब मत देना।
 10. गलत जानकारी मत देना।
+11. यदि पिछली बातचीत में जानकारी नहीं है तो उसे याद होने का झूठा दावा मत करना।
 `;
 
+    // पुरानी बातचीत को सुरक्षित तरीके से तैयार करना
+    const safeHistory = Array.isArray(history)
+      ? history
+          .filter(item =>
+            item &&
+            ["user", "assistant"].includes(item.role) &&
+            typeof item.content === "string"
+          )
+          .slice(-20)
+          .map(item => ({
+            role: item.role === "assistant" ? "model" : "user",
+            parts: [{ text: item.content.slice(0, 4000) }]
+          }))
+      : [];
+
+    // Gemini API
     const response = await fetch(
       "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
       {
@@ -54,14 +70,17 @@ export default async function handler(req, res) {
               { text: systemInstruction }
             ]
           },
+
           contents: [
+            ...safeHistory,
             {
               role: "user",
               parts: [
-                { text: message }
+                { text: message.slice(0, 4000) }
               ]
             }
           ],
+
           generationConfig: {
             temperature: 0.7,
             maxOutputTokens: 800
@@ -74,6 +93,7 @@ export default async function handler(req, res) {
 
     if (!response.ok) {
       console.error("Gemini Error:", data);
+
       return res.status(502).json({
         error: data.error?.message || "Gemini API error"
       });
@@ -95,3 +115,4 @@ export default async function handler(req, res) {
     });
   }
 }
+
