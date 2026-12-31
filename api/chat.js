@@ -7,15 +7,13 @@ export default async function handler(req, res) {
   }
 
   try {
-    const apiKey = process.env.GEMINI_API_KEY;
+    const { message } = req.body || {};
 
-    if (!apiKey) {
+    if (!process.env.GEMINI_API_KEY) {
       return res.status(500).json({
-        error: "GEMINI_API_KEY missing"
+        error: "API key missing"
       });
     }
-
-    const { message } = req.body || {};
 
     if (!message) {
       return res.status(400).json({
@@ -24,18 +22,20 @@ export default async function handler(req, res) {
     }
 
     const response = await fetch(
-     https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
       {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "x-goog-api-key": apiKey
+          "x-goog-api-key": process.env.GEMINI_API_KEY
         },
         body: JSON.stringify({
-          contents: [{
-            role: "user",
-            parts: [{ text: message }]
-          }]
+          contents: [
+            {
+              role: "user",
+              parts: [{ text: message }]
+            }
+          ]
         })
       }
     );
@@ -44,7 +44,6 @@ export default async function handler(req, res) {
 
     if (!response.ok) {
       console.error("Gemini Error:", data);
-
       return res.status(502).json({
         error: data.error?.message || "Gemini API error"
       });
@@ -58,7 +57,7 @@ export default async function handler(req, res) {
     return res.status(200).json({ reply });
 
   } catch (error) {
-    console.error("Server Error:", error);
+    console.error("Chat Error:", error);
 
     return res.status(500).json({
       error: "Server error"
