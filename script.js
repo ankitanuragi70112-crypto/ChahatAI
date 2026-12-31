@@ -6,12 +6,28 @@ const voice = document.getElementById("voice");
 
 let voiceOn = true;
 
+// Text clean करने का function
+function cleanText(text) {
+  return String(text || "")
+    .replace(/\*{1,}/g, "")
+    .replace(/#{1,}/g, "")
+    .replace(/`+/g, "")
+    .replace(/_{1,}/g, "")
+    .replace(/~~/g, "")
+    .replace(/^\s*[-+]\s+/gm, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+// Voice function
 function speak(text) {
   if (!voiceOn || !("speechSynthesis" in window)) return;
 
   speechSynthesis.cancel();
 
-  const speech = new SpeechSynthesisUtterance(text);
+  const clean = cleanText(text);
+  const speech = new SpeechSynthesisUtterance(clean);
+
   speech.lang = "hi-IN";
   speech.rate = 0.9;
   speech.pitch = 1;
@@ -19,6 +35,7 @@ function speak(text) {
   speechSynthesis.speak(speech);
 }
 
+// Voice ON/OFF
 voice.onclick = () => {
   voiceOn = !voiceOn;
 
@@ -31,13 +48,16 @@ voice.onclick = () => {
   }
 };
 
+// Chat message
 function addMessage(text, type) {
   const div = document.createElement("div");
-  div.className = "message";
-  div.textContent = text;
+  div.className = "message " + type;
+  div.textContent = cleanText(text);
   chat.appendChild(div);
+  chat.scrollTop = chat.scrollHeight;
 }
 
+// AI Reply
 async function reply(text) {
   const loading = document.createElement("div");
   loading.className = "message";
@@ -63,7 +83,7 @@ async function reply(text) {
       throw new Error(data.error || "API Error");
     }
 
-    const answer = data.reply || "मुझे जवाब नहीं मिला।";
+    const answer = cleanText(data.reply || "मुझे जवाब नहीं मिला।");
 
     addMessage(answer, "bot");
     speak(answer);
@@ -79,6 +99,7 @@ async function reply(text) {
   }
 }
 
+// Send button
 send.onclick = async () => {
   const text = message.value.trim();
   if (!text) return;
@@ -96,7 +117,10 @@ send.onclick = async () => {
   }
 };
 
+// Enter key
 message.addEventListener("keydown", (e) => {
-  if (e.key === "Enter") send.click();
+  if (e.key === "Enter") {
+    send.click();
+  }
 });
 
