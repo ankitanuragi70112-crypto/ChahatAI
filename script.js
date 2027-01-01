@@ -6,47 +6,19 @@ const voice = document.getElementById("voice");
 const micButton = document.getElementById("mic");
 
 let voiceOn = true;
+
+// केवल वर्तमान चैट की बातचीत
 let conversation = [];
 
-const MEMORY_KEY = "chahat_chat_memory";
+// स्थायी मेमोरी अलग रहेगी
+const MEMORY_KEY = "chahat_long_term_memory";
 
-// पुरानी बातचीत लोड करना
-function loadMemory() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(MEMORY_KEY) || "[]");
+let longTermMemory = localStorage.getItem(MEMORY_KEY) || "";
 
-    if (Array.isArray(saved)) {
-      conversation = saved;
-    }
+// हर बार ऐप खोलने पर चैट खाली
+chat.innerHTML = "";
 
-    if (conversation.length > 0) {
-      chat.innerHTML = "";
-
-      conversation.forEach(item => {
-        addMessage(
-          item.content,
-          item.role === "user" ? "user" : "bot"
-        );
-      });
-    }
-  } catch (error) {
-    console.error("Memory Load Error:", error);
-  }
-}
-
-// बातचीत सेव करना
-function saveMemory() {
-  try {
-    localStorage.setItem(
-      MEMORY_KEY,
-      JSON.stringify(conversation.slice(-50))
-    );
-  } catch (error) {
-    console.error("Memory Save Error:", error);
-  }
-}
-
-// Text clean करना
+// Text clean
 function cleanText(text) {
   return String(text || "")
     .replace(/\*{1,}/g, "")
@@ -59,7 +31,7 @@ function cleanText(text) {
     .trim();
 }
 
-// Voice function
+// Voice
 function speak(text) {
   if (!voiceOn || !("speechSynthesis" in window)) return;
 
@@ -88,7 +60,7 @@ voice.onclick = () => {
   }
 };
 
-// Chat message
+// Message show
 function addMessage(text, type) {
   const div = document.createElement("div");
   div.className = "message " + type;
@@ -106,8 +78,6 @@ async function reply(text) {
   chat.appendChild(loading);
 
   try {
-    const history = conversation.slice(0, -1);
-
     const response = await fetch("/api/chat", {
       method: "POST",
       headers: {
@@ -115,26 +85,31 @@ async function reply(text) {
       },
       body: JSON.stringify({
         message: text,
-        history: history.slice(-20)
+        memory: longTermMemory,
+        history: conversation.slice(-10)
       })
     });
 
     const data = await response.json();
 
-    loading.remove();
-
     if (!response.ok) {
       throw new Error(data.error || "API Error");
     }
 
+    loading.remove();
+
     const answer = cleanText(data.reply || "मुझे जवाब नहीं मिला।");
+
+    // Memory update
+    if (typeof data.memory === "string") {
+      longTermMemory = data.memory;
+      localStorage.setItem(MEMORY_KEY, longTermMemory);
+    }
 
     conversation.push({
       role: "assistant",
       content: answer
     });
-
-    saveMemory();
 
     addMessage(answer, "bot");
     speak(answer);
@@ -142,10 +117,11 @@ async function reply(text) {
   } catch (error) {
     loading.remove();
 
-    const errorMessage =
-      "माफ कीजिए Ankit, अभी सर्वर से कनेक्शन नहीं हो पाया। कृपया दोबारा कोशिश करें।";
+    addMessage(
+      "माफ कीजिए Ankit, अभी सर्वर से कनेक्शन नहीं हो पाया। कृपया दोबारा कोशिश करें।",
+      "bot"
+    );
 
-    addMessage(errorMessage, "bot");
     console.error("Chahat AI Error:", error);
   }
 }
@@ -153,6 +129,7 @@ async function reply(text) {
 // Send message
 send.onclick = async () => {
   const text = message.value.trim();
+
   if (!text || send.disabled) return;
 
   addMessage(text, "user");
@@ -161,8 +138,6 @@ send.onclick = async () => {
     role: "user",
     content: text
   });
-
-  saveMemory();
 
   message.value = "";
   send.disabled = true;
@@ -177,7 +152,8 @@ send.onclick = async () => {
 
 // Enter key
 message.addEventListener("keydown", (e) => {
-  if (e.key === "Enter") {
+  if (e.key === "Enter" && !e.shiftKey) {
+    e.preventDefault();
     send.click();
   }
 });
@@ -203,8 +179,7 @@ if (SpeechRecognition && micButton) {
   });
 
   recognition.onresult = (event) => {
-    const text = event.results[0][0].transcript;
-    message.value = text;
+    message.value = event.results[0][0].transcript;
     send.click();
   };
 
@@ -222,6 +197,3 @@ if (SpeechRecognition && micButton) {
     alert("इस ब्राउज़र में Voice Recognition उपलब्ध नहीं है। Chrome में खोलकर देखें।");
   });
 }
-
-// पुरानी Memory लोड करें
-loadMemory();
