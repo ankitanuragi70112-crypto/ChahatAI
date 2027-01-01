@@ -26,7 +26,8 @@ jobs:
 
       - name: Extract Android project
         run: |
-          unzip -q ChahatAI-Android.zip -d chahat-project
+          unzip -q "ChahatAI-Android (1).zip" -d chahat-project
+        
 
       - name: Build APK
         run: |
