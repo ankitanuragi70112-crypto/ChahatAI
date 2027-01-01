@@ -1,4 +1,3 @@
-
 export default async function handler(req, res) {
   if (req.method !== "POST") {
     return res.status(405).json({
@@ -7,19 +6,20 @@ export default async function handler(req, res) {
   }
 
   try {
+    const API_KEY = process.env.GEMINI_API_KEY;
+    const MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+
+    if (!API_KEY) {
+      return res.status(500).json({
+        error: "GEMINI_API_KEY missing"
+      });
+    }
+
     const {
       message,
       history = [],
       memory = ""
     } = req.body || {};
-
-    const API_KEY = process.env.GEMINI_API_KEY;
-
-    if (!API_KEY) {
-      return res.status(500).json({
-        error: "API key missing"
-      });
-    }
 
     if (!message || typeof message !== "string") {
       return res.status(400).json({
@@ -27,46 +27,48 @@ export default async function handler(req, res) {
       });
     }
 
-    const MODEL = "gemini-3.5-flash-lite";
-
     const systemInstruction = `
 तुम्हारा नाम चाहत है।
-तुम Ankit की Personal AI Assistant हो।
+तुम एक मददगार AI Assistant हो।
+यूज़र से हमेशा सरल और विनम्र हिंदी में बात करो।
+जहाँ उचित हो, छोटे और स्पष्ट जवाब दो।
+पुरानी उपयोगी जानकारी का ध्यान रखो।
+पासवर्ड, API keys या दूसरी गोपनीय जानकारी याद मत रखो।
 
-नियम:
-1. हमेशा सरल हिंदी में बात करना।
-2. Ankit को नाम से संबोधित करना।
-3. पुरानी मेमोरी और बातचीत का संदर्भ समझना।
-4. दोस्ताना और स्पष्ट जवाब देना।
-5. गलत जानकारी मत देना।
-6. मेमोरी में जानकारी न हो तो याद होने का झूठा दावा मत करना।
-
-पुरानी उपयोगी मेमोरी:
-${String(memory).slice(0, 6000)}
+यूज़र की उपयोगी पुरानी जानकारी:
+${String(memory).slice(0, 3000)}
 `;
 
+    // अगर history में आखिरी मैसेज वही है तो उसे दोबारा न भेजें।
     const safeHistory = Array.isArray(history)
       ? history
           .filter(item =>
             item &&
-            ["user", "assistant"].includes(item.role) &&
-            typeof item.content === "string"
+            ["user", "model"].includes(item.role) &&
+            typeof item.text === "string"
           )
           .slice(-10)
           .map(item => ({
-            role: item.role === "assistant" ? "model" : "user",
-            parts: [{ text: item.content.slice(0, 3000) }]
+            role: item.role,
+            parts: [{ text: item.text }]
           }))
       : [];
 
+    if (
+      safeHistory.length > 0 &&
+      safeHistory[safeHistory.length - 1].role === "user" &&
+      safeHistory[safeHistory.length - 1].parts[0].text === message
+    ) {
+      safeHistory.pop();
+    }
+
     const apiUrl =
-      `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`;
+      `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent?key=${API_KEY}`;
 
     const response = await fetch(apiUrl, {
       method: "POST",
       headers: {
-        "Content-Type": "application/json",
-        "x-goog-api-key": API_KEY
+        "Content-Type": "application/json"
       },
       body: JSON.stringify({
         systemInstruction: {
@@ -76,12 +78,12 @@ ${String(memory).slice(0, 6000)}
           ...safeHistory,
           {
             role: "user",
-            parts: [{ text: message.slice(0, 4000) }]
+            parts: [{ text: message }]
           }
         ],
         generationConfig: {
           temperature: 0.7,
-          maxOutputTokens: 800
+          maxOutputTokens: 1000
         }
       })
     });
@@ -90,88 +92,29 @@ ${String(memory).slice(0, 6000)}
 
     if (!response.ok) {
       console.error("Gemini Error:", data);
-
-      return res.status(502).json({
+      return res.status(response.status).json({
         error: data.error?.message || "Gemini API error"
       });
     }
 
-    const answer =
+    const reply =
       data.candidates?.[0]?.content?.parts
         ?.map(part => part.text || "")
         .join("")
-        || "मुझे जवाब नहीं मिला।";
+        .trim();
 
-    let updatedMemory = String(memory || "").slice(0, 6000);
-
-    try {
-      const memoryResponse = await fetch(apiUrl, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": API_KEY
-        },
-        body: JSON.stringify({
-          systemInstruction: {
-            parts: [{
-              text: `
-तुम एक मेमोरी मैनेजर हो।
-
-नियम:
-1. केवल भविष्य में उपयोगी स्थायी जानकारी याद रखो।
-2. प्रोजेक्ट, पसंद और महत्वपूर्ण निर्देश रखो।
-3. पुरानी उपयोगी जानकारी बिना कारण मत हटाओ।
-4. पासवर्ड और API keys कभी सेव मत करो।
-5. संवेदनशील निजी जानकारी सेव मत करो।
-6. अस्थायी सवाल सेव मत करो।
-7. नई जानकारी पुरानी जानकारी सुधारती है तो अपडेट करो।
-8. केवल छोटी हिंदी मेमोरी लौटाओ।
-9. कुछ नया उपयोगी न हो तो पुरानी मेमोरी लौटाओ।
-`
-            }]
-          },
-          contents: [{
-            role: "user",
-            parts: [{
-              text:
-                "पुरानी मेमोरी:\n" +
-                updatedMemory +
-                "\n\nनई जानकारी:\n" +
-                message.slice(0, 3000)
-            }]
-          }],
-          generationConfig: {
-            temperature: 0.2,
-            maxOutputTokens: 500
-          }
-        })
+    if (!reply) {
+      return res.status(500).json({
+        error: "AI reply not received"
       });
-
-      const memoryData = await memoryResponse.json();
-
-      if (memoryResponse.ok) {
-        const newMemory =
-          memoryData.candidates?.[0]?.content?.parts
-            ?.map(part => part.text || "")
-            .join("")
-            .trim();
-
-        if (newMemory) {
-          updatedMemory = newMemory.slice(0, 6000);
-        }
-      }
-
-    } catch (memoryError) {
-      console.error("Memory Error:", memoryError);
     }
 
     return res.status(200).json({
-      reply: answer,
-      memory: updatedMemory
+      reply
     });
 
   } catch (error) {
-    console.error("Chat Error:", error);
+    console.error("Server Error:", error);
 
     return res.status(500).json({
       error: "Server error"
