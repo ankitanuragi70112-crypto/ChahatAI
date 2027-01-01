@@ -1,3 +1,4 @@
+
 export default async function handler(req, res) {
   if (req.method !== "POST") {
     return res.status(405).json({
@@ -7,7 +8,7 @@ export default async function handler(req, res) {
 
   try {
     const API_KEY = process.env.GEMINI_API_KEY;
-    const MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+    const MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 
     if (!API_KEY) {
       return res.status(500).json({
@@ -39,7 +40,6 @@ export default async function handler(req, res) {
 ${String(memory).slice(0, 3000)}
 `;
 
-    // अगर history में आखिरी मैसेज वही है तो उसे दोबारा न भेजें।
     const safeHistory = Array.isArray(history)
       ? history
           .filter(item =>
