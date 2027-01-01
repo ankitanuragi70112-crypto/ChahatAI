@@ -24,10 +24,19 @@ jobs:
           distribution: temurin
           java-version: '21'
 
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
       - name: Extract Android project
         run: |
           unzip -q "ChahatAI-Android (1).zip" -d chahat-project
-        
+
+      - name: Install dependencies
+        run: |
+          cd chahat-project
+          npm install
 
       - name: Build APK
         run: |
@@ -40,3 +49,4 @@ jobs:
         with:
           name: CHAHAT-AI-APK
           path: chahat-project/android/app/build/outputs/apk/debug/app-debug.apk
+
